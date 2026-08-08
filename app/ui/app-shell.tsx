@@ -89,6 +89,14 @@ const shellStyle = css({
   fontFamily: FONT_STACK,
   fontSize: '15px',
   lineHeight: 1.5,
+  /* On Windows/Linux/ChromeOS the window controls overlay's buttons sit top-right, over this
+   * shell's content pane -- push the whole shell down to clear them. macOS's traffic lights sit
+   * top-left, over the sidebar, so the sidebar below reserves that space itself instead. */
+  '@media (display-mode: window-controls-overlay)': {
+    ':root:not([data-platform="mac"]) &': {
+      paddingTop: 'calc(16px + env(titlebar-area-height, 0px))',
+    },
+  },
 })
 
 const sidebarStyle = css({
@@ -100,6 +108,16 @@ const sidebarStyle = css({
   width: '41px',
   flexShrink: 0,
   gap: '16px',
+  /* Widen the sidebar and reserve room at its top for macOS's traffic lights when the window
+   * controls overlay is active, and let that top strip drag the window like a native title bar. */
+  '@media (display-mode: window-controls-overlay)': {
+    ':root[data-platform="mac"] &': {
+      width: 'max(64px, env(titlebar-area-x, 64px))',
+      paddingTop: 'env(titlebar-area-height, 28px)',
+      WebkitAppRegion: 'drag',
+      appRegion: 'drag',
+    },
+  },
 })
 
 const sidebarTopStyle = css({
@@ -133,6 +151,9 @@ const iconLinkStyle = css({
   color: '#FFFFFF',
   textDecoration: 'none',
   cursor: 'pointer',
+  // Stays clickable even when the sidebar itself is a drag region (macOS overlay traffic lights).
+  WebkitAppRegion: 'no-drag',
+  appRegion: 'no-drag',
 })
 
 const activeIconLinkStyle = css({
@@ -154,6 +175,9 @@ const avatarStyle = css({
   lineHeight: '20px',
   textDecoration: 'none',
   cursor: 'pointer',
+  // Stays clickable even when the sidebar itself is a drag region (macOS overlay traffic lights).
+  WebkitAppRegion: 'no-drag',
+  appRegion: 'no-drag',
 })
 
 export const avatarImageStyle = css({
