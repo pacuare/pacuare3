@@ -112,7 +112,7 @@ const sidebarStyle = css({
    * controls overlay is active, and let that top strip drag the window like a native title bar. */
   '@media (display-mode: window-controls-overlay)': {
     ':root[data-platform="mac"] &': {
-      width: 'max(64px, env(titlebar-area-x, 64px))',
+      width: 'max(56px, env(titlebar-area-x, 56px))',
       paddingTop: 'env(titlebar-area-height, 28px)',
       WebkitAppRegion: 'drag',
       appRegion: 'drag',
