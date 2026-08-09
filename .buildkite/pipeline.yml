@@ -54,7 +54,6 @@ steps:
         || docker buildx use pacuare-multiarch
       docker buildx build \
         --platform linux/amd64,linux/arm64/v8 \
-        --tag "$$REGISTRY/pacuare3:$$BUILDKITE_COMMIT" \
         --tag "$$REGISTRY/pacuare3:$$branch_tag" \
         --push \
         .
@@ -84,7 +83,6 @@ steps:
       fi
       docker buildx build \
         --platform linux/amd64,linux/arm64/v8 \
-        --tag "$$REGISTRY/pacuare3-notebook:$$BUILDKITE_COMMIT" \
         --tag "$$REGISTRY/pacuare3-notebook:$$branch_tag" \
         $$extra_tag \
         --push \
