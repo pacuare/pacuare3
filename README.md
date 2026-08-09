@@ -120,21 +120,24 @@ npm run db:migrate
 
 ## Testing
 
-`npm test` (via Node's built-in test runner, `node --test`) always runs the
-pure unit tests: CSV encoding, space naming, the tar builder, and the
-Docker Engine API client against a real fake Unix-socket server. These need
-no infrastructure -- `.env.test` (committed; contains no secrets) supplies
-just enough dummy config for the app to boot with zero setup.
+`npm test` (`node ace test`) runs the [Japa](https://japa.dev) suites
+defined in `adonisrc.ts`: `tests/unit/**/*.spec.ts` (CSV encoding, space
+naming, the tar builder, the Docker Engine API client against a real fake
+Unix-socket server, and the notebook proxy's pure path helpers) always
+runs, needing no infrastructure -- `.env.test` (committed; contains no
+secrets) supplies just enough dummy config for the app to boot with zero
+setup.
 
-Tests that need a real Postgres (`test/auth_middleware.test.ts`,
-`test/data_source.test.ts`, `test/provision_integration.test.ts`,
-`test/notebook_proxy.test.ts`'s `resolveNotebookTarget` suite, and most of
-`test/router.test.ts`, which boots a real listening HTTP server -- the same
-notebook-proxy-aware wrapper `bin/server.ts` uses -- and issues real
-`fetch()` requests against it) skip themselves when `DATABASE_URL` /
-`DATA_DATABASE_URL` aren't set, so `npm test` passes with no infrastructure.
-To run the full suite locally, point those at real (ideally disposable)
-databases -- the data database needs a `pacuare_raw` table, see
+`tests/functional/**/*.spec.ts` (auth revocation, the data-database
+export, space provisioning against a real Postgres with a fake Docker
+client, `resolveNotebookTarget`, and full HTTP-level route gating --
+`tests/bootstrap.ts` starts a real listening server for this suite, the
+same notebook-proxy-aware wrapper `bin/server.ts` uses, and drives it with
+`@japa/api-client`) needs a real Postgres. Individual tests skip
+themselves when `DATABASE_URL` / `DATA_DATABASE_URL` aren't set, so
+`npm test` still passes with no infrastructure. To run the full suite
+locally, point those at real (ideally disposable) databases -- the data
+database needs a `pacuare_raw` table, see
 `.buildkite/postgres-init/01-init.sql` for a minimal one:
 
 ```sh

@@ -2,10 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import * as http from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import assert from 'node:assert/strict'
-import { afterEach, beforeEach, describe, it } from 'node:test'
+import { test } from '@japa/runner'
 
-import { DockerApiError, DockerClient } from '../app/services/docker/client.ts'
+import { DockerApiError, DockerClient } from '../../app/services/docker/client.ts'
 
 interface RecordedRequest {
   method: string
@@ -19,51 +18,45 @@ interface FakeResponse {
   body?: string
 }
 
-let server: http.Server
-let socketDir: string
-let socketPath: string
-let requests: RecordedRequest[]
-let respond: (req: RecordedRequest) => FakeResponse
+test.group('DockerClient', (group) => {
+  let socketPath: string
+  let requests: RecordedRequest[]
+  let respond: (req: RecordedRequest) => FakeResponse
 
-function startServer(): Promise<void> {
-  requests = []
-  socketDir = mkdtempSync(join(tmpdir(), 'pacuare-docker-test-'))
-  socketPath = join(socketDir, 'docker.sock')
+  group.each.setup(async () => {
+    requests = []
+    let socketDir = mkdtempSync(join(tmpdir(), 'pacuare-docker-test-'))
+    socketPath = join(socketDir, 'docker.sock')
 
-  server = http.createServer((req, res) => {
-    let chunks: Buffer[] = []
-    req.on('data', (chunk: Buffer) => chunks.push(chunk))
-    req.on('end', () => {
-      let recorded: RecordedRequest = {
-        method: req.method ?? 'GET',
-        url: req.url ?? '',
-        headers: req.headers,
-        body: Buffer.concat(chunks),
-      }
-      requests.push(recorded)
-      let result = respond(recorded)
-      res.writeHead(result.status, { 'Content-Type': 'application/json' })
-      res.end(result.body ?? '')
+    let server = http.createServer((req, res) => {
+      let chunks: Buffer[] = []
+      req.on('data', (chunk: Buffer) => chunks.push(chunk))
+      req.on('end', () => {
+        let recorded: RecordedRequest = {
+          method: req.method ?? 'GET',
+          url: req.url ?? '',
+          headers: req.headers,
+          body: Buffer.concat(chunks),
+        }
+        requests.push(recorded)
+        let result = respond(recorded)
+        res.writeHead(result.status, { 'Content-Type': 'application/json' })
+        res.end(result.body ?? '')
+      })
     })
+
+    await new Promise<void>((resolve) => server.listen(socketPath, () => resolve()))
+
+    return () =>
+      new Promise<void>((resolve) => {
+        server.close(() => {
+          rmSync(socketDir, { recursive: true, force: true })
+          resolve()
+        })
+      })
   })
 
-  return new Promise((resolve) => server.listen(socketPath, () => resolve()))
-}
-
-function stopServer(): Promise<void> {
-  return new Promise((resolve) => {
-    server.close(() => {
-      rmSync(socketDir, { recursive: true, force: true })
-      resolve()
-    })
-  })
-}
-
-describe('DockerClient', () => {
-  beforeEach(() => startServer())
-  afterEach(() => stopServer())
-
-  it('creates a network only when one by that name does not already exist', async () => {
+  test('creates a network only when one by that name does not already exist', async ({ assert }) => {
     respond = (req) =>
       req.method === 'GET' ? { status: 404 } : { status: 201, body: JSON.stringify({ Id: 'net1' }) }
 
@@ -72,7 +65,7 @@ describe('DockerClient', () => {
 
     assert.equal(requests.length, 2)
     assert.equal(requests[0]!.method, 'GET')
-    assert.ok(requests[0]!.url.includes('/networks/pacuare-spaces'))
+    assert.isTrue(requests[0]!.url.includes('/networks/pacuare-spaces'))
     assert.equal(requests[1]!.method, 'POST')
     assert.deepEqual(JSON.parse(requests[1]!.body.toString()), {
       Name: 'pacuare-spaces',
@@ -80,7 +73,7 @@ describe('DockerClient', () => {
     })
   })
 
-  it('skips creating a network that already exists', async () => {
+  test('skips creating a network that already exists', async ({ assert }) => {
     respond = () => ({ status: 200, body: JSON.stringify({ Id: 'net1' }) })
 
     let client = new DockerClient({ socketPath })
@@ -89,7 +82,7 @@ describe('DockerClient', () => {
     assert.equal(requests.length, 1)
   })
 
-  it('creates a volume by name', async () => {
+  test('creates a volume by name', async ({ assert }) => {
     respond = () => ({ status: 201, body: JSON.stringify({ Name: 'v1' }) })
 
     let client = new DockerClient({ socketPath })
@@ -100,21 +93,22 @@ describe('DockerClient', () => {
     assert.deepEqual(JSON.parse(requests[0]!.body.toString()), { Name: 'v1' })
   })
 
-  it('treats a 404 on removeVolume as success (already gone)', async () => {
+  test('treats a 404 on removeVolume as success (already gone)', async ({ assert }) => {
     respond = () => ({ status: 404 })
 
     let client = new DockerClient({ socketPath })
     await client.removeVolume('missing')
+    assert.isTrue(true)
   })
 
-  it('returns null when inspecting a container that does not exist', async () => {
+  test('returns null when inspecting a container that does not exist', async ({ assert }) => {
     respond = () => ({ status: 404 })
 
     let client = new DockerClient({ socketPath })
     assert.equal(await client.inspectContainer('missing', 'net'), null)
   })
 
-  it('parses the running state and the ip on the requested network', async () => {
+  test('parses the running state and the ip on the requested network', async ({ assert }) => {
     respond = () => ({
       status: 200,
       body: JSON.stringify({
@@ -130,7 +124,7 @@ describe('DockerClient', () => {
     assert.deepEqual(info, { id: 'c1', running: true, ipAddress: '172.19.0.5' })
   })
 
-  it('creates a container with the volume bind, network, and env vars', async () => {
+  test('creates a container with the volume bind, network, and env vars', async ({ assert }) => {
     respond = () => ({ status: 201, body: JSON.stringify({ Id: 'c1' }) })
 
     let client = new DockerClient({ socketPath })
@@ -142,51 +136,51 @@ describe('DockerClient', () => {
     })
 
     assert.equal(id, 'c1')
-    assert.ok(requests[0]!.url.startsWith('/v1.41/containers/create?name=space-1'))
+    assert.isTrue(requests[0]!.url.startsWith('/v1.41/containers/create?name=space-1'))
     let body = JSON.parse(requests[0]!.body.toString())
     assert.equal(body.Image, 'pacuare-notebook:latest')
     assert.deepEqual(body.Env, ['MARIMO_TOKEN=secret'])
     assert.deepEqual(body.HostConfig.Binds, ['space-1-data:/data'])
-    assert.ok('pacuare-spaces' in body.NetworkingConfig.EndpointsConfig)
-    assert.ok('8080/tcp' in body.ExposedPorts)
+    assert.isTrue('pacuare-spaces' in body.NetworkingConfig.EndpointsConfig)
+    assert.isTrue('8080/tcp' in body.ExposedPorts)
   })
 
-  it('treats 304 as success when starting or stopping', async () => {
+  test('treats 304 as success when starting or stopping', async ({ assert }) => {
     respond = () => ({ status: 304 })
 
     let client = new DockerClient({ socketPath })
     await client.startContainer('c1')
     await client.stopContainer('c1')
+    assert.isTrue(true)
   })
 
-  it('throws DockerApiError with the status and body on failure', async () => {
+  test('throws DockerApiError with the status and body on failure', async ({ assert }) => {
     respond = () => ({ status: 500, body: 'boom' })
 
     let client = new DockerClient({ socketPath })
-    await assert.rejects(
-      () => client.startContainer('c1'),
-      (error: unknown) => {
-        assert.ok(error instanceof DockerApiError)
-        assert.equal((error as DockerApiError).status, 500)
-        assert.equal((error as DockerApiError).body, 'boom')
-        return true
-      },
-    )
+    try {
+      await client.startContainer('c1')
+      assert.fail('expected startContainer to throw')
+    } catch (error) {
+      assert.instanceOf(error, DockerApiError)
+      assert.equal((error as DockerApiError).status, 500)
+      assert.equal((error as DockerApiError).body, 'boom')
+    }
   })
 
-  it('uploads a tar archive to the given path with the right content type', async () => {
+  test('uploads a tar archive to the given path with the right content type', async ({ assert }) => {
     respond = () => ({ status: 200 })
 
     let client = new DockerClient({ socketPath })
     await client.putArchive('c1', '/data', Buffer.from('fake-tar'))
 
     assert.equal(requests[0]!.method, 'PUT')
-    assert.ok(requests[0]!.url.startsWith('/v1.41/containers/c1/archive?path=%2Fdata'))
+    assert.isTrue(requests[0]!.url.startsWith('/v1.41/containers/c1/archive?path=%2Fdata'))
     assert.equal(requests[0]!.headers['content-type'], 'application/x-tar')
     assert.equal(requests[0]!.body.toString(), 'fake-tar')
   })
 
-  it('pulls an image and resolves once the stream ends without an error event', async () => {
+  test('pulls an image and resolves once the stream ends without an error event', async ({ assert }) => {
     respond = () => ({
       status: 200,
       body: '{"status":"Pulling from library/pacuare-notebook"}\n{"status":"Downloaded"}\n',
@@ -195,24 +189,23 @@ describe('DockerClient', () => {
     let client = new DockerClient({ socketPath })
     await client.pullImage('pacuare-notebook:latest')
 
-    assert.ok(requests[0]!.url.includes('fromImage=pacuare-notebook%3Alatest'))
+    assert.isTrue(requests[0]!.url.includes('fromImage=pacuare-notebook%3Alatest'))
   })
 
-  it('rejects when the pull stream reports an error event', async () => {
+  test('rejects when the pull stream reports an error event', async ({ assert }) => {
     respond = () => ({ status: 200, body: '{"error":"manifest unknown"}\n' })
 
     let client = new DockerClient({ socketPath })
-    await assert.rejects(
-      () => client.pullImage('missing:latest'),
-      (error: unknown) => {
-        assert.ok(error instanceof DockerApiError)
-        assert.match((error as DockerApiError).message, /manifest unknown/)
-        return true
-      },
-    )
+    try {
+      await client.pullImage('missing:latest')
+      assert.fail('expected pullImage to throw')
+    } catch (error) {
+      assert.instanceOf(error, DockerApiError)
+      assert.match((error as DockerApiError).message, /manifest unknown/)
+    }
   })
 
-  it('sends X-Registry-Auth when configured', async () => {
+  test('sends X-Registry-Auth when configured', async ({ assert }) => {
     respond = () => ({ status: 200, body: '' })
 
     let client = new DockerClient({ socketPath, registryAuth: 'base64stuff' })
