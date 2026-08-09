@@ -22,9 +22,15 @@ npm run lint
 npm run typecheck
 ```
 
-`npm test` runs Node's built-in test runner (`node --test`) over the pure
-unit tests under `test/`. DB-backed integration tests aren't set up yet --
-see README.md's Testing section.
+`npm test` runs Node's built-in test runner (`node --test`) over `test/`.
+Pure unit tests always run; DB-backed integration tests (auth revocation,
+space provisioning, full HTTP-level route gating via a real listening
+server) skip themselves when `DATABASE_URL`/`DATA_DATABASE_URL` aren't set
+-- see README.md's Testing section. Every test file that boots the app
+(`test/helpers.ts`'s `bootApp()`/`startTestServer()`/`authCookieHeader()`)
+must register a top-level `after(() => stopApp())`, or the process hangs
+after tests finish -- Lucid keeps its Postgres connection pools open until
+the app is explicitly terminated.
 
 ## Layout
 

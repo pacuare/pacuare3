@@ -25,12 +25,17 @@ export default await Env.create(new URL('../', import.meta.url), {
   APP_URL: Env.schema.string({ format: 'url', tld: false }),
 
   // App database: authorized users, Google identities, and per-user space
-  // provisioning records.
-  DATABASE_URL: Env.schema.string(),
+  // provisioning records. Optional (rather than required, like everything
+  // else here) specifically so `npm test`'s pure/unit tier -- and the parts
+  // of the DB-backed tier that check `hasTestDatabase` before touching it --
+  // can boot the app with zero infrastructure. Every real deployment still
+  // needs it: nothing in app/models or app/services works without it.
+  DATABASE_URL: Env.schema.string.optional(),
 
   // Separate database holding the canonical `pacuare_raw` table. This app
-  // only reads from it, to seed new spaces.
-  DATA_DATABASE_URL: Env.schema.string(),
+  // only reads from it, to seed new spaces. Optional for the same reason
+  // as DATABASE_URL above.
+  DATA_DATABASE_URL: Env.schema.string.optional(),
 
   // Google OAuth2 client, from https://console.cloud.google.com/apis/credentials
   // Authorized redirect URI: ${APP_URL}/auth/google/callback
