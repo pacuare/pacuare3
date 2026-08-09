@@ -25,4 +25,19 @@ export default defineConfig({
     { pattern: 'resources/views/**/*.edge', reloadServer: false },
     { pattern: 'public/**', reloadServer: false },
   ],
+
+  tests: {
+    suites: [
+      {
+        name: 'unit',
+        files: ['tests/unit/**/*.spec.ts'],
+        timeout: 5000,
+      },
+      {
+        name: 'functional',
+        files: ['tests/functional/**/*.spec.ts'],
+        timeout: 30000,
+      },
+    ],
+  },
 })

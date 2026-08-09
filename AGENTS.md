@@ -22,15 +22,18 @@ npm run lint
 npm run typecheck
 ```
 
-`npm test` runs Node's built-in test runner (`node --test`) over `test/`.
-Pure unit tests always run; DB-backed integration tests (auth revocation,
-space provisioning, full HTTP-level route gating via a real listening
-server) skip themselves when `DATABASE_URL`/`DATA_DATABASE_URL` aren't set
--- see README.md's Testing section. Every test file that boots the app
-(`test/helpers.ts`'s `bootApp()`/`startTestServer()`/`authCookieHeader()`)
-must register a top-level `after(() => stopApp())`, or the process hangs
-after tests finish -- Lucid keeps its Postgres connection pools open until
-the app is explicitly terminated.
+`npm test` runs `node ace test`, which runs the [Japa](https://japa.dev)
+suites declared in `adonisrc.ts`'s `tests.suites`: `tests/unit/**/*.spec.ts`
+always runs, needing no infrastructure; `tests/functional/**/*.spec.ts`
+(auth revocation, space provisioning, full HTTP-level route gating via a
+real listening server started by `tests/bootstrap.ts`) skips itself
+test-by-test when `DATABASE_URL`/`DATA_DATABASE_URL` aren't set -- see
+README.md's Testing section. `tests/helpers.ts` has the shared
+`authCookieHeader()`/`uniqueEmail()`/`hasTestDatabase` helpers.
+`bin/test.ts` boots the app once for the whole run with `forceExit: true`,
+so unlike the old `node --test` setup there's no per-file teardown to
+remember -- Japa only imports spec files after the app has booted, so none
+of them can hit the premature-service-import problem below either.
 
 ## Layout
 
@@ -94,13 +97,17 @@ role onto `users`.
   `@adonisjs/shield` once a template accesses `ctx.view` -- use
   `{{ csrfField() }}` (double braces; it returns Edge's "safe" wrapper, not
   triple braces) inside forms rather than threading a token through props.
-- The root `ace.js` registers [tsx](https://tsx.is)'s loader before handing
-  off to `bin/console.ts`, so `node ace <command>` (and `npm run dev`/
-  `npm run db:migrate`, which shell out to it) run straight from
-  TypeScript source -- no build step, decorators and `#`-subpath imports
-  both just work. `node ace build` rewrites `ace.js` for production to
-  import the already-compiled `bin/console.js` instead (see
-  `@adonisjs/assembler`'s `Bundler#createAceFile`), so tsx never ships.
+- The root `ace.js` registers [`@poppinss/ts-exec`](https://npmjs.com/package/@poppinss/ts-exec)'s
+  loader before handing off to `bin/console.ts`, so `node ace <command>`
+  (and `npm run dev`/`npm run db:migrate`, which shell out to it) run
+  straight from TypeScript source -- no build step, decorators and
+  `#`-subpath imports both just work. It's the same loader
+  `@adonisjs/assembler` spawns `node ace serve`/`node ace test`'s child
+  processes with, and it enforces strict Node.js module resolution (explicit
+  extensions, no directory imports), so nothing works here that wouldn't
+  also work in production. `node ace build` rewrites `ace.js` for production
+  to import the already-compiled `bin/console.js` instead (see
+  `@adonisjs/assembler`'s `Bundler#createAceFile`), so ts-exec never ships.
 - AdonisJS services (`@adonisjs/core/services/*`, `@adonisjs/lucid/services/db`,
   etc.) assume the app has already booted by the time they're imported.
   Never import one at the top of `bin/server.ts` or `bin/console.ts`

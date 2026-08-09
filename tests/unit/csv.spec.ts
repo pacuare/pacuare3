@@ -1,10 +1,9 @@
-import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { test } from '@japa/runner'
 
-import { toCsv } from '../app/services/csv.ts'
+import { toCsv } from '../../app/services/csv.ts'
 
-describe('toCsv', () => {
-  it('encodes a header row plus data rows', () => {
+test.group('toCsv', () => {
+  test('encodes a header row plus data rows', ({ assert }) => {
     let csv = toCsv(
       ['id', 'name'],
       [
@@ -16,13 +15,13 @@ describe('toCsv', () => {
     assert.equal(csv, 'id,name\n1,Alice\n2,Bob\n')
   })
 
-  it('quotes fields containing commas, quotes, or newlines', () => {
+  test('quotes fields containing commas, quotes, or newlines', ({ assert }) => {
     let csv = toCsv(['note'], [['has, a comma'], ['has "quotes"'], ['has\na newline']])
 
     assert.equal(csv, 'note\n"has, a comma"\n"has ""quotes"""\n"has\na newline"\n')
   })
 
-  it('renders null and undefined as empty fields', () => {
+  test('renders null and undefined as empty fields', ({ assert }) => {
     let csv = toCsv(['a', 'b'], [[null, undefined]])
 
     assert.equal(csv, 'a,b\n,\n')
