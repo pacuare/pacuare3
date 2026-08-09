@@ -7,7 +7,7 @@
     "build": "node ace build",
     "start": "node bin/server.js",
     "start:prod": "node bin/console.js migration:run --force --no-schema-generate && node bin/server.js",
-    "test": "node --test test/*.test.ts",
+    "test": "NODE_ENV=test node --import=tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "db:migrate": "node ace migration:run --no-schema-generate"
