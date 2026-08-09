@@ -1,0 +1,5 @@
+@if(user.pictureUrl)
+  <img src="{{ user.pictureUrl }}" alt="" referrerpolicy="no-referrer" class="avatar-image">
+@else
+  {{ initials(user.name) }}
+@endif

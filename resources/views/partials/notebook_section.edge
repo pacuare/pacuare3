@@ -1,0 +1,33 @@
+<section class="settings-card">
+  <p class="content-title">Your notebook</p>
+  <p class="content-text">
+    @if(space.status === 'ready')
+      Your notebook environment is ready.
+    @else
+      Something went wrong setting up your notebook{{ space.lastError ? ': ' + space.lastError :
+      '.' }}
+    @endif
+  </p>
+  @if(space.status === 'ready')
+    <p class="content-muted">
+      "Update" re-pulls the latest marimo/system image and restarts your notebook's container.
+      Your notebook code and data live on a separate volume and aren't touched.
+    </p>
+  @endif
+  <div class="row">
+    @if(space.status === 'ready')
+      <form method="post" action="/notebook/update">
+        {{ csrfField() }}
+        <button type="submit" class="secondary-button">Update</button>
+      </form>
+    @endif
+    <form method="post" action="/notebook/reset">
+      {{ csrfField() }}
+      <button type="submit" class="secondary-button">Reset</button>
+    </form>
+    <form method="post" action="/notebook/destroy">
+      {{ csrfField() }}
+      <button type="submit" class="danger-button">Delete</button>
+    </form>
+  </div>
+</section>

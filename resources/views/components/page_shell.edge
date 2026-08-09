@@ -1,0 +1,8 @@
+@let(isWide = wide ?? false)
+@component('components/document', { title })
+  <main class="page">
+    <div class="card {{ isWide ? 'card-wide' : '' }}">
+      {{{ await $slots.main() }}}
+    </div>
+  </main>
+@endcomponent

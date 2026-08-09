@@ -47,33 +47,54 @@ loop.
 
 ## Shape
 
-- `app/actions/controller.tsx` owns the top-level route actions (home page).
-- `app/actions/auth/`, `app/actions/notebook/`, `app/actions/admin/` own
-  their route maps.
-- `app/routes.ts` defines the route contract; `app/router.ts` wires routes,
-  controllers, and middleware together.
-- `app/middleware/` holds session, auth (Google OAuth2 + role checks), and
-  render middleware.
-- `app/data/` holds the app database schema/connection, the read-only data
-  database connection, and the Docker Engine API client + space
-  provisioning logic (`app/data/docker/`).
-- `app/ui/` holds shared page UI.
-- `db/migrations/` holds SQL migrations for the app database.
+Built on [AdonisJS](https://adonisjs.com), server-rendered with
+[Edge](https://edgejs.dev) -- there's essentially no client-side logic, so
+there's no frontend framework/bundler in the loop, just plain CSS and one
+tiny static script (service worker registration).
+
+- `app/controllers/` owns the HTTP actions: `home_controller.ts`,
+  `settings_controller.ts`, `notebook_controller.ts` (provision/reset/
+  update/destroy), `admin_controller.ts`, and `auth/` (Google OAuth2 +
+  logout).
+- `start/routes.ts` defines the route table; `start/kernel.ts` wires up
+  global middleware (sessions, CSRF, body parsing, auth).
+- `app/middleware/` holds `auth_middleware.ts` (loads and re-verifies the
+  current user every request) and the `requireAuth`/`requireAdmin` named
+  middleware.
+- `app/models/` holds the Lucid models (`AuthorizedUser`, `User`, `Space`);
+  `database/migrations/` holds their schema.
+- `app/services/` holds the Docker Engine API client + space provisioning
+  logic (`app/services/docker/`), the read-only data-database export
+  (`data_source.ts`), and the notebook iframe proxy (`notebook_proxy.ts`).
+- `resources/views/` holds the Edge templates: `home.edge`, `settings.edge`,
+  reusable `components/` (the document shell, the signed-in app shell, the
+  signed-out page shell, the avatar), and `partials/`.
+- `public/css/app.css` holds all styling; `public/js/register-sw.js` is the
+  one bit of client-side JS in the whole app.
 - `notebook/` holds the space container image: `Dockerfile`, its
   entrypoint, the bootstrap script that loads `pacuare_raw.csv` into
-  SQLite, and the default notebook template.
+  SQLite, and the default notebook template. Unchanged by this port --
+  it's plain Python/Docker, no framework dependency.
+
+`/notebook/app/*` (the embedded marimo iframe) is deliberately **not** an
+AdonisJS route at all -- see `bin/server.ts` and
+`app/services/notebook_proxy.ts`. It's proxied at the raw Node HTTP server
+level, ahead of AdonisJS's whole router/middleware stack, so marimo's own
+request/response bodies (its kernel API, its WebSocket upgrades) reach it
+byte-for-byte untouched.
 
 ## Setup
 
 ```sh
-cp .env.example .env   # then fill in DATABASE_URL, GOOGLE_CLIENT_ID, etc.
+cp .env.example .env   # then fill in APP_KEY, DATABASE_URL, GOOGLE_CLIENT_ID, etc.
 npm i
 npm run db:migrate
 npm run dev
 ```
 
-The `db:migrate` seed migration grants the first admin account. See
-`.env.example` for every required variable.
+Generate `APP_KEY` with `openssl rand -hex 32`. The `db:migrate` seed
+migration grants the first admin account. See `.env.example` for every
+required variable.
 
 This app needs access to a Docker daemon to provision spaces -- either run
 it directly on a machine with Docker installed, or bind-mount the host's
@@ -89,7 +110,8 @@ docker build -t pacuare3-notebook:latest ./notebook
 ```sh
 npm i
 npm run dev
-npm run start
+npm run build
+npm run start:prod
 npm test
 npm run lint
 npm run typecheck
@@ -98,22 +120,13 @@ npm run db:migrate
 
 ## Testing
 
-`npm test` always runs the pure unit tests (CSV encoding, space naming, the
-tar builder, the Docker Engine API client against a real fake Unix-socket
-server, HTTP-level route gating). Tests that need a real Postgres
-(`app/middleware/auth.test.ts`, `app/data/data-source.test.ts`,
-`app/data/docker/provision.test.ts`, and part of `app/router.test.ts`) skip
-themselves when `DATABASE_URL` / `DATA_DATABASE_URL` aren't set, so
-`npm test` passes with no infrastructure. To run the full suite locally,
-point those at real (ideally disposable) databases -- the data database
-needs a `pacuare_raw` table, see `.buildkite/postgres-init/01-init.sql` for
-a minimal one:
+`npm test` runs the pure unit tests (CSV encoding, space naming, the tar
+builder, the Docker Engine API client against a real fake Unix-socket
+server) via Node's built-in test runner. These need no infrastructure.
 
-```sh
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/pacuare_app_test \
-DATA_DATABASE_URL=postgres://postgres:postgres@localhost:5432/pacuare_data_test \
-npm run db:migrate && npm test
-```
+Porting this app's DB-backed integration tests (auth revocation, space
+provisioning against a real Postgres, HTTP-level route gating) to Lucid's
+test utilities is a natural next step, not yet done here.
 
 The Docker-backed provisioning tests use an injectable fake (`ProvisionDeps`)
 rather than a real daemon, so they don't need Docker available in the test

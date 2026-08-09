@@ -1,0 +1,9 @@
+@if(error === 'not_authorized')
+  <p class="{{ errorClass }}">
+    That Google account isn't on the Pacuare Reserve authorized list. Ask an admin to add you.
+  </p>
+@elseif(error === 'google_no_email')
+  <p class="{{ errorClass }}">Google did not share an email address for that account.</p>
+@elseif(error === 'google_error')
+  <p class="{{ errorClass }}">Something went wrong signing in with Google. Please try again.</p>
+@endif

@@ -1,10 +1,9 @@
 node_modules/
+build/
+.adonisjs/
 .git/
-test/
 .buildkite/
-.agents/
 notebook/
-db/*.sqlite
 tmp/
 .env
 .env.*

@@ -1,18 +1,28 @@
-FROM node:24-bookworm-slim
-
+FROM node:24-bookworm-slim AS base
 WORKDIR /app
 
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+FROM base AS build
 
-COPY app ./app
-COPY public ./public
-COPY scripts ./scripts
-COPY db ./db
-COPY server.ts tsconfig.json ./
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+RUN node ace build
+
+FROM base
 
 ENV NODE_ENV=production
-# Matches server.ts's default; override with -e PORT=... at run time.
+# AdonisJS defaults to port 3333; matches the original app's own default port.
+# Override with -e PORT=... at run time.
+ENV PORT=44100
+
+# `node ace build` compiles the app and copies package.json/package-lock.json
+# plus the "metaFiles" declared in adonisrc.ts (resources/views, public) into
+# ./build -- this is a self-contained copy of the app, so nothing besides it
+# needs to make it into the final image.
+COPY --from=build /app/build ./
+RUN npm ci --omit=dev
+
 EXPOSE 44100
 
 CMD ["npm", "run", "start:prod"]
