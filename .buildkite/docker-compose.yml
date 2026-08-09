@@ -12,9 +12,10 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: test
+      APP_URL: http://localhost:44100
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/pacuare_app_test
       DATA_DATABASE_URL: postgres://postgres:postgres@postgres:5432/pacuare_data_test
-      SESSION_SECRET: ci-session-secret
+      APP_KEY: ci-app-key-ci-app-key-ci-app-key
       GOOGLE_CLIENT_ID: ci-client-id
       GOOGLE_CLIENT_SECRET: ci-client-secret
 

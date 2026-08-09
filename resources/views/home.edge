@@ -1,0 +1,61 @@
+@if(!user)
+  @component('components/page_shell', { title: 'Pacuare Reserve' })
+    <h1 class="title">Pacuare Reserve</h1>
+    @let(errorClass = 'error')
+    @include('partials/auth_error')
+    @if(message)
+      <p class="notice">{{ message }}</p>
+    @endif
+    <div class="row">
+      <p class="lead">Sign in with your Google account to access your notebook environment.</p>
+      <a href="/auth/google" class="button">Sign in with Google</a>
+    </div>
+  @endcomponent
+@else
+  @let(spaceReady = space && space.status === 'ready')
+  @component('components/app_shell', {
+    user,
+    active: 'home',
+    title: 'Pacuare Reserve',
+    padded: !spaceReady,
+  })
+    @if(spaceReady)
+      {{-- Proxied through our own origin (see app/services/notebook_proxy.ts) rather than
+           linking straight at the space's container address: marimo's session cookie can't
+           survive being set from inside a cross-site iframe, so the notebook needs to look
+           same-origin to the browser. --}}
+      <iframe src="/notebook/app/" title="Your notebook" class="notebook-iframe"></iframe>
+    @else
+      <div class="center-column">
+        @let(errorClass = 'content-error')
+        @include('partials/auth_error')
+        @if(message)
+          <p class="content-muted">{{ message }}</p>
+        @endif
+
+        @if(!space || space.status === 'deleted')
+          <p class="content-text">You have not yet initialized your notebook server.</p>
+          <form method="post" action="/notebook/provision">
+            {{ csrfField() }}
+            <button type="submit" class="primary-button">Initialize</button>
+          </form>
+        @elseif(space.status === 'provisioning')
+          <p class="content-text">
+            Setting up your notebook environment. This copies the reserve data into your own
+            sandbox and starts marimo -- it can take a minute.
+          </p>
+          <a href="/" class="secondary-button">Refresh</a>
+        @elseif(space.status === 'error')
+          <p class="content-error">
+            Something went wrong setting up your notebook{{ space.lastError ? ': ' +
+            space.lastError : '.' }}
+          </p>
+          <form method="post" action="/notebook/provision">
+            {{ csrfField() }}
+            <button type="submit" class="primary-button">Try again</button>
+          </form>
+        @endif
+      </div>
+    @endif
+  @endcomponent
+@endif

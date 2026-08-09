@@ -1,0 +1,37 @@
+@let(pageTitle = title ?? 'Pacuare Reserve')
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="theme-color" content="#16323C">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Pacuare">
+    <title>{{ pageTitle }}</title>
+    <link rel="stylesheet" href="/css/app.css">
+    {{--
+      Tags <html> with the platform so CSS can tell right-aligned window controls
+      (Windows/Linux/ChromeOS) apart from macOS's left-aligned traffic lights when the
+      window controls overlay is active. Runs synchronously, before first paint, so
+      layout doesn't shift once it resolves. Excludes iPadOS, which also reports as Mac.
+    --}}
+    <script>
+      (function () {
+        try {
+          var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''
+          var isIPad = /MacIntel/.test(p) && navigator.maxTouchPoints > 1
+          if (/mac/i.test(p) && !isIPad) document.documentElement.setAttribute('data-platform', 'mac')
+        } catch (e) {}
+      })()
+    </script>
+  </head>
+  <body>
+    <div class="status-bar-fill"></div>
+    <div class="titlebar-fill"></div>
+    {{{ await $slots.main() }}}
+    <script src="/js/register-sw.js" defer></script>
+  </body>
+</html>

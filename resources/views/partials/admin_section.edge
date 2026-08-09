@@ -1,0 +1,59 @@
+<section class="settings-card">
+  <p class="content-title">Authorized users</p>
+  <p class="content-muted">
+    Anyone signing in with Google must have an entry here. Admins can manage this list.
+  </p>
+
+  <form method="post" action="/admin/users" class="row">
+    {{ csrfField() }}
+    <input type="email" name="email" placeholder="name@example.com" required class="input">
+    <select name="role" class="input">
+      <option value="member">Member</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button type="submit" class="primary-button">Add</button>
+  </form>
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Email</th>
+        <th>Role</th>
+        <th>Added by</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @each(authorizedUser in authorizedUsers)
+        @let(otherRole = authorizedUser.role === 'admin' ? 'member' : 'admin')
+        @let(isSelf = authorizedUser.email === user.email)
+        <tr>
+          <td>{{ authorizedUser.email }}{{ isSelf ? ' (you)' : '' }}</td>
+          <td>{{ authorizedUser.role }}</td>
+          <td>{{ authorizedUser.addedBy ?? '—' }}</td>
+          <td>
+            <div class="row">
+              <form
+                method="post"
+                action="/admin/users/{{ encodeURIComponent(authorizedUser.email) }}/role"
+              >
+                {{ csrfField() }}
+                <input type="hidden" name="role" value="{{ otherRole }}">
+                <button type="submit" class="secondary-button">Make {{ otherRole }}</button>
+              </form>
+              @unless(isSelf)
+                <form
+                  method="post"
+                  action="/admin/users/{{ encodeURIComponent(authorizedUser.email) }}/remove"
+                >
+                  {{ csrfField() }}
+                  <button type="submit" class="danger-button">Remove</button>
+                </form>
+              @endunless
+            </div>
+          </td>
+        </tr>
+      @endeach
+    </tbody>
+  </table>
+</section>

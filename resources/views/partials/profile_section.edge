@@ -1,0 +1,20 @@
+<section class="settings-card">
+  <div class="profile-header">
+    <div class="profile-avatar">
+      @!component('components/avatar', { user })
+    </div>
+    <div class="profile-info">
+      <p class="content-title">
+        {{ user.name }}
+        @if(user.role === 'admin')
+          <span class="badge">admin</span>
+        @endif
+      </p>
+      <p class="content-muted">{{ user.email }}</p>
+    </div>
+  </div>
+  <form method="post" action="/auth/logout">
+    {{ csrfField() }}
+    <button type="submit" class="secondary-button">Sign out</button>
+  </form>
+</section>

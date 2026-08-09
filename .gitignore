@@ -1,6 +1,7 @@
 node_modules/
-db/*.sqlite
+build/
 tmp/
+.adonisjs/
 .DS_Store
 .env
 .env.*

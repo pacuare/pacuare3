@@ -1,0 +1,17 @@
+@component('components/app_shell', { user, active: 'settings', title: 'Settings - Pacuare Reserve' })
+  <div class="section">
+    @if(message)
+      <p class="notice">{{ message }}</p>
+    @endif
+
+    @include('partials/profile_section')
+
+    @if(space && (space.status === 'ready' || space.status === 'error'))
+      @include('partials/notebook_section')
+    @endif
+
+    @if(authorizedUsers)
+      @include('partials/admin_section')
+    @endif
+  </div>
+@endcomponent

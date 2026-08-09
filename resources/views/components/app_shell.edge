@@ -1,0 +1,32 @@
+@let(showPadding = padded ?? true)
+@component('components/document', { title })
+  <div class="shell">
+    <nav class="sidebar">
+      <div class="sidebar-top">
+        <img src="/logo.png" alt="Pacuare Reserve" class="logo">
+        <a
+          href="/"
+          class="icon-link {{ active === 'home' ? 'icon-link-active' : '' }}"
+          aria-label="Home"
+        >
+          @include('partials/icon_home')
+        </a>
+      </div>
+      <div class="sidebar-bottom">
+        <a
+          href="/settings"
+          class="icon-link {{ active === 'settings' ? 'icon-link-active' : '' }}"
+          aria-label="Settings"
+        >
+          @include('partials/icon_settings')
+        </a>
+        <a href="/settings" class="avatar" aria-label="{{ user.name }}">
+          @!component('components/avatar', { user })
+        </a>
+      </div>
+    </nav>
+    <main class="content {{ showPadding ? 'content-padded' : '' }}">
+      {{{ await $slots.main() }}}
+    </main>
+  </div>
+@endcomponent
