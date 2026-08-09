@@ -156,7 +156,7 @@ environment either.
 (against a real Postgres via `.buildkite/docker-compose.yml`) on every push.
 It also builds both `Dockerfile` (this app) and `notebook/Dockerfile` (the
 space image) for `linux/amd64` and `linux/arm64/v8` and publishes
-multi-platform images, tagged with the commit SHA and branch name, to the
+multi-platform images, tagged with the branch name, to the
 `pacuare` Buildkite Package Registry
 (`packages.buildkite.com/aleks-rutins/pacuare`) -- `pacuare3` for the app,
 `pacuare3-notebook` for spaces -- for the existing container infrastructure
