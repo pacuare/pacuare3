@@ -38,16 +38,20 @@ steps:
   # so the arm64 side is cross-compiled under QEMU emulation (registered via
   # tonistiigi/binfmt); a docker-container buildx builder is required since
   # the default docker driver can't push a multi-platform manifest list.
+  #
+  # Authenticates with a Quay.io robot account rather than Buildkite OIDC --
+  # Quay doesn't support OIDC federation the way the Buildkite Package
+  # Registry does. QUAY_USERNAME/QUAY_PASSWORD must be configured as masked
+  # pipeline environment variables in Buildkite (Pipeline Settings ->
+  # Environment Variables), set to a robot account with write access to the
+  # `aspr` Quay organization.
   - label: ':docker: Build and publish image'
     depends_on:
       - test
     env:
-      REGISTRY: packages.buildkite.com/aleks-rutins/pacuare
+      REGISTRY: quay.io/aspr
     command: |
-      buildkite-agent oidc request-token \
-        --audience "https://$$REGISTRY" \
-        --lifetime 300 \
-        | docker login "$$REGISTRY" --username buildkite --password-stdin
+      echo "$$QUAY_PASSWORD" | docker login quay.io --username "$$QUAY_USERNAME" --password-stdin
       branch_tag="$${BUILDKITE_BRANCH//\//-}"
       docker run --privileged --rm tonistiigi/binfmt --install all
       docker buildx create --use --name pacuare-multiarch --driver docker-container \
@@ -67,12 +71,9 @@ steps:
     depends_on:
       - test
     env:
-      REGISTRY: packages.buildkite.com/aleks-rutins/pacuare
+      REGISTRY: quay.io/aspr
     command: |
-      buildkite-agent oidc request-token \
-        --audience "https://$$REGISTRY" \
-        --lifetime 300 \
-        | docker login "$$REGISTRY" --username buildkite --password-stdin
+      echo "$$QUAY_PASSWORD" | docker login quay.io --username "$$QUAY_USERNAME" --password-stdin
       branch_tag="$${BUILDKITE_BRANCH//\//-}"
       docker run --privileged --rm tonistiigi/binfmt --install all
       docker buildx create --use --name pacuare-multiarch --driver docker-container \
