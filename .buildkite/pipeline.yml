@@ -58,7 +58,7 @@ steps:
         || docker buildx use pacuare-multiarch
       extra_tag=""
       if [ "$$BUILDKITE_BRANCH" = "main" ]; then
-        extra_tag="--tag $$REGISTRY/pacuare3-notebook:latest"
+        extra_tag="--tag $$REGISTRY/pacuare3:latest"
       fi
       docker buildx build \
         --platform linux/amd64,linux/arm64/v8 \
