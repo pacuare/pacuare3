@@ -56,9 +56,14 @@ steps:
       docker run --privileged --rm tonistiigi/binfmt --install all
       docker buildx create --use --name pacuare-multiarch --driver docker-container \
         || docker buildx use pacuare-multiarch
+      extra_tag=""
+      if [ "$$BUILDKITE_BRANCH" = "main" ]; then
+        extra_tag="--tag $$REGISTRY/pacuare3-notebook:latest"
+      fi
       docker buildx build \
         --platform linux/amd64,linux/arm64/v8 \
         --tag "$$REGISTRY/pacuare3:$$branch_tag" \
+        $$extra_tag \
         --push \
         .
 
