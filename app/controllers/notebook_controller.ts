@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 
 import { destroyUserSpace, provisionUserSpace, updateUserSpace } from '#services/docker/provision'
+import logger from '@adonisjs/core/services/logger'
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -14,6 +15,7 @@ export default class NotebookController {
       await provisionUserSpace(authUser!)
       session.flash('message', 'Your notebook is ready.')
     } catch (error) {
+      logger.error(error, `failed to set up notebook for ${authUser?.email}`)
       session.flash('message', `Failed to set up your notebook: ${errorMessage(error)}`)
     }
     return response.redirect('/')
