@@ -156,14 +156,12 @@ environment either.
 (against a real Postgres via `.buildkite/docker-compose.yml`) on every push.
 It also builds both `Dockerfile` (this app) and `notebook/Dockerfile` (the
 space image) for `linux/amd64` and `linux/arm64/v8` and publishes
-multi-platform images, tagged with the branch name, to the
-`pacuare` Buildkite Package Registry
-(`packages.buildkite.com/aleks-rutins/pacuare`) -- `pacuare3` for the app,
-`pacuare3-notebook` for spaces -- for the existing container infrastructure
-to deploy from and for "Update" to re-pull from.
+multi-platform images, tagged with the branch name, to Quay.io
+(`quay.io/aspr/pacuare3` for the app, `quay.io/aspr/pacuare3-notebook` for
+spaces) for the existing container infrastructure to deploy from and for
+"Update" to re-pull from.
 
-Publishing authenticates with a short-lived Buildkite OIDC token rather than
-a static credential -- the registry needs an OIDC policy configured (see
-[OIDC in Buildkite Package
-Registries](https://buildkite.com/docs/package-registries/security/oidc))
-before the publish step will succeed.
+Publishing authenticates with a Quay.io robot account -- `QUAY_USERNAME` and
+`QUAY_PASSWORD` must be configured as masked pipeline environment variables
+in Buildkite (Pipeline Settings -> Environment Variables), set to a robot
+account with write access to the `aspr` Quay organization.
