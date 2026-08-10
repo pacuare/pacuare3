@@ -6,7 +6,7 @@ export const dockerConfig = {
   network: env.get('DOCKER_NETWORK', 'pacuare-spaces'),
   // Image every space's container runs, built from ./notebook. Re-pulled by
   // the settings page's "Update" action.
-  notebookImage: env.get('NOTEBOOK_IMAGE', 'pacuare3-notebook:latest'),
+  notebookImage: env.get('NOTEBOOK_IMAGE', 'quay.io/aspr/pacuare3-notebook:latest'),
   // Credentials for pulling `notebookImage`, only needed if it lives in a
   // private registry. `registryServer` defaults to the host parsed out of
   // `notebookImage` itself (see `registryHostFor` in ./provision.ts).
