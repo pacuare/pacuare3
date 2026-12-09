@@ -1,16 +1,17 @@
 use laravel::db::{self, Driver};
 use serde_json::Value;
 
-/// A table export from the read-only data database.
+/// A table export from the app database.
 pub struct TableExport {
     pub columns: Vec<String>,
     pub rows: Vec<Vec<Value>>,
 }
 
-/// Reads the whole `pacuare_raw` table from the separate "data" connection.
-/// This app only reads from it, to seed new spaces -- never migrated here.
+/// Reads the whole `pacuare_raw` table from the app database, to seed new
+/// spaces. The table is managed through the data-admin interface; this app
+/// otherwise only reads it.
 pub async fn export_pacuare_raw() -> laravel::Result<TableExport> {
-    let connection = db::connection("data")?;
+    let connection = db::default_connection()?;
     let columns = column_names(&connection).await?;
 
     let rows = db::query!(connection, "SELECT * FROM pacuare_raw").select().await?;
@@ -32,7 +33,7 @@ pub async fn export_pacuare_raw() -> laravel::Result<TableExport> {
 
 /// Decodes one cell across drivers: JSON values where the driver offers
 /// them, falling back through the scalar types each column might hold.
-fn cell_value(row: &db::Row, column: &str) -> Value {
+pub(crate) fn cell_value(row: &db::Row, column: &str) -> Value {
     if let Ok(value) = row.try_get::<Value>(column) {
         return value;
     }
@@ -52,7 +53,7 @@ fn cell_value(row: &db::Row, column: &str) -> Value {
 }
 
 /// Column names of `pacuare_raw` in table order, driver by driver.
-async fn column_names(connection: &db::Connection) -> laravel::Result<Vec<String>> {
+pub(crate) async fn column_names(connection: &db::Connection) -> laravel::Result<Vec<String>> {
     match connection.driver() {
         Driver::Sqlite => {
             let rows = db::query!(

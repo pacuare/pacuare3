@@ -113,6 +113,30 @@ pub fn dev_auth_enabled() -> bool {
     pacuare.dev_auth.as_deref() == Some("true") || matches!(env, "local" | "testing")
 }
 
+/// Emails allowed into the data-admin interface, from the
+/// comma-separated `PACUARE_DATA_ADMINS` env var.
+pub fn data_admin_emails() -> Vec<String> {
+    let config = laravel::config();
+    config
+        .section::<Pacuare>()
+        .data_admins
+        .clone()
+        .unwrap_or_default()
+        .split(',')
+        .map(|email| email.trim().to_lowercase())
+        .filter(|email| !email.is_empty())
+        .collect()
+}
+
+/// Whether this email may use the data-admin interface on the admin
+/// subdomain. Checked on top of normal sign-in: being an authorized admin
+/// is not enough, the email must also be listed in `PACUARE_DATA_ADMINS`.
+pub fn is_data_admin(email: &str) -> bool {
+    data_admin_emails()
+        .iter()
+        .any(|allowed| allowed == &email.to_lowercase())
+}
+
 /// The email the dev sign-in acts as.
 pub fn dev_email() -> String {
     let config = laravel::config();

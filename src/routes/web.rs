@@ -2,8 +2,8 @@ use laravel::auth::Authenticate;
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, auth, google, home, notebook, notebook_proxy, settings};
-use crate::http::middleware::{ensure_admin, ensure_authorized};
+use crate::http::handlers::{admin, auth, data_admin, google, home, notebook, notebook_proxy, settings};
+use crate::http::middleware::{ensure_admin, ensure_authorized, ensure_data_admin};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::index);
@@ -40,6 +40,20 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             for_route(route);
         });
+
+    // The data-admin console lives on its own subdomain (wildcard DNS on
+    // Laravel Cloud). Only emails in PACUARE_DATA_ADMINS can reach it.
+    let admin_host = std::env::var("PACUARE_ADMIN_HOST")
+        .ok()
+        .filter(|host| !host.trim().is_empty())
+        .unwrap_or_else(|| "admin.pacuare.dev".to_owned());
+    route.domain(admin_host.as_str()).group(|route| {
+        route.middleware((Authenticate, ensure_data_admin)).group(|route| {
+            route.get("/admin", data_admin::index);
+            route.post("/admin/sql", data_admin::run_sql);
+            route.post("/admin/import", data_admin::import_sql);
+        });
+    });
 
     route.fallback(async || laravel::abort(404));
 }

@@ -568,3 +568,72 @@ body {
     flex-wrap: wrap;
     margin-top: 4px;
 }
+
+/* Data-admin console (admin subdomain) -------------------------------------- */
+
+.admin-shell {
+    width: 100%;
+    max-width: 1080px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.card-wide-x {
+    max-width: none;
+}
+
+.admin-grid {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 24px;
+    align-items: start;
+}
+
+@media (max-width: 760px) {
+    .admin-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.table-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.table-list a {
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: var(--text-primary);
+    text-decoration: none;
+}
+
+.table-list a.active {
+    background: var(--notice-bg);
+    font-weight: 600;
+}
+
+.code-area {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    background: var(--surface-1);
+    color: var(--text-primary);
+    min-height: 110px;
+    resize: vertical;
+}
+
+.code-area:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: -1px;
+}
+
+.result-wrap {
+    overflow-x: auto;
+}

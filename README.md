@@ -28,7 +28,7 @@ styled by the original stylesheet.
   every request, so revocation takes effect immediately.
 - **Notebook spaces.** Signed-in users can provision a space from `/`.
   Provisioning creates a container + volume, copies the `pacuare_raw` table
-  from the main data database into the space's own local SQLite database,
+  from the app database into the space's own local SQLite database,
   and starts a marimo notebook host on it. From settings, users can:
   - **Update** -- re-pull the latest notebook image and recreate the
     container from it, picking up a newer marimo/system without touching
@@ -37,15 +37,22 @@ styled by the original stylesheet.
     (leaves notebook code alone).
   - **Delete** -- remove the container and volume entirely.
 
-## Two databases, on purpose
+## One database, two audiences
 
-- `DATABASE_URL` -- this app's own database: `authorized_users`, cached
-  Google profiles (`users`), and space provisioning records (`spaces`).
-- `DATA_DATABASE_URL` -- a separate database holding the canonical
-  `pacuare_raw` table. This app only reads from it, to seed new spaces.
+- `DATABASE_URL` -- the app database: `authorized_users`, cached Google
+  profiles (`users`), space provisioning records (`spaces`), and the
+  canonical `pacuare_raw` reserve data. Provisioning copies `pacuare_raw`
+  from here into each new space.
 
-Locally both are SQLite files; in production point them at Postgres
-(`database-postgres` feature) -- the configuration shape is identical.
+`pacuare_raw` is managed through the **data-admin console** on the admin
+subdomain (`PACUARE_ADMIN_HOST`, default `admin.pacuare.dev` -- routed by
+host, wildcard DNS on Laravel Cloud). Only signed-in users whose email is
+listed in `PACUARE_DATA_ADMINS` (comma-separated env var) can reach it;
+everyone else gets a 404. The console provides a table browser (every
+table, paginated rows), a raw SQL command line, and SQL import (paste or
+`.sql` upload, run in one transaction). Locally both databases are the
+same SQLite file; in production point `DATABASE_URL` at Postgres
+(`database-postgres` feature, already enabled).
 
 ## Two images, on purpose
 
@@ -66,8 +73,9 @@ content card.
 - `src/routes/web.rs` defines the route table.
 - `src/http/handlers/` owns the HTTP actions: `home.rs`, `settings.rs`,
   `notebook.rs` (provision/reset/update/destroy), `admin.rs`, `auth.rs`
-  (logout + dev sign-in), `google.rs` (Google OAuth2), and
-  `notebook_proxy.rs` (the `/notebook/app/*` proxy).
+  (logout + dev sign-in), `google.rs` (Google OAuth2), `data_admin.rs`
+  (the subdomain console), and `notebook_proxy.rs` (the
+  `/notebook/app/*` proxy).
 - `src/http/middleware/verify_authorized.rs` holds `ensure_authorized` /
   `ensure_admin`; `HandleInertiaRequests` re-verifies the signed-in user
   against `authorized_users` on every request and shares it as a prop.
@@ -75,8 +83,9 @@ content card.
   `space.rs`); `database/migrations/` holds their schema. The seed
   migration grants the first admin account (`aleks@rutins.com`).
 - `src/services/` holds the Docker Engine API client + space provisioning
-  logic (`src/services/docker/`), the read-only data-database export
-  (`data_source.rs`), and the notebook proxy helpers (`notebook_proxy.rs`).
+  logic (`src/services/docker/`), the `pacuare_raw` export
+  (`data_source.rs`), the data-admin SQL operations (`data_admin.rs`), and
+  the notebook proxy helpers (`notebook_proxy.rs`).
 - `public/` holds the PWA assets (logo, icons, manifest, service worker)
   carried over from the original app.
 
@@ -108,12 +117,12 @@ provisioning a space for the first time:
 docker build -t pacuare3-notebook:latest ./notebook
 ```
 
-It also needs a data database with a `pacuare_raw` table. Locally, create
-the SQLite file `DATA_DATABASE_URL` points at and seed it, e.g.:
+Seed a small sample `pacuare_raw` dataset for local development (the
+seeder only inserts when the table is empty; production data is managed
+through the data-admin console):
 
 ```sh
-sqlite3 storage/app/pacuare-data.sqlite \
-  "create table pacuare_raw (id integer, turtle_id text, species text, encounter_date text, location text, length_cm real, weight_kg real, sex text, notes text);"
+laravel db:seed        # or: cargo run -- db:seed
 ```
 
 Then run the app:

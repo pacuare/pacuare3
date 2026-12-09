@@ -20,6 +20,12 @@ impl inertia::Middleware for HandleInertiaRequests {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             message => request.session().ok().and_then(|session| session.get::<String>("message")),
+            sqlResult => request.session().ok().and_then(|session| {
+                session
+                    .get::<String>("sqlResult")
+                    .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
+            }),
+            sqlError => request.session().ok().and_then(|session| session.get::<String>("sqlError")),
             user => app_user,
             devAuth => dev_auth_enabled(),
         })
