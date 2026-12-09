@@ -1,0 +1,35 @@
+use laravel::auth::Auth;
+use laravel::axum::response::Redirect;
+use laravel::http::{Next, Request, Response, middleware};
+
+use crate::models::User;
+use crate::services::auth::resolve_app_user;
+
+/// Named middleware for routes that need a signed-in, still-authorized
+/// user. Stack after `Authenticate`: a guest never reaches this, and a
+/// signed-in user whose email is no longer on the authorized list is sent
+/// back to the signed-out home page -- revocation takes effect on their
+/// very next request.
+#[middleware]
+pub async fn ensure_authorized(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+    match auth.user().await? {
+        Some(user) if resolve_app_user(&user).await?.is_some() => Ok(next.run(request).await),
+        _ => Ok(Response::new(Redirect::to("/"))),
+    }
+}
+
+/// Named middleware for admin routes. Stack after `ensure_authorized`:
+/// anything but an admin is forbidden.
+#[middleware]
+pub async fn ensure_admin(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+    let is_admin = match auth.user().await? {
+        Some(user) => resolve_app_user(&user)
+            .await?
+            .is_some_and(|app_user| app_user.role.is_admin()),
+        None => false,
+    };
+
+    laravel::abort_unless(is_admin, 403)?;
+
+    Ok(next.run(request).await)
+}

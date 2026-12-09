@@ -1,34 +1,153 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Pacuare3
 
-## About Laravel
+The v3 Pacuare Reserve web app. Its job is to manage per-user
+[marimo](https://marimo.io) notebook sandboxes: each authorized user gets
+their own **space** -- a Docker container running marimo, backed by its own
+volume -- seeded with a copy of the reserve's `pacuare_raw` data, that they
+can use to explore it. "Space" is deliberately generic: it's the unit
+sharing will be built on top of later.
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+This app talks directly to the host's Docker daemon (via its Unix socket) to
+create and manage spaces -- there's no third-party sandboxing service in the
+loop.
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+This is the Laravel for Rust port of the original AdonisJS app: same
+behavior, same schema, same templates translated to Inertia + React pages
+styled by the original stylesheet.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## What it does
 
-## Learning Laravel
+- **Google sign-in.** Users authenticate with Google OAuth2 (via Laravel's
+  built-in social login). Only emails on the authorized list
+  (`authorized_users` table) can sign in. For local development only, when
+  no Google credentials are configured, a dev sign-in acts as
+  `PACUARE_DEV_EMAIL` (see `.env.example`); it never enables in production.
+- **Roles.** Authorized users are `member` or `admin`. Admins manage the
+  authorized list from `/settings` -- adding people, changing roles, and
+  removing access. Access is re-verified against `authorized_users` on
+  every request, so revocation takes effect immediately.
+- **Notebook spaces.** Signed-in users can provision a space from `/`.
+  Provisioning creates a container + volume, copies the `pacuare_raw` table
+  from the main data database into the space's own local SQLite database,
+  and starts a marimo notebook host on it. From settings, users can:
+  - **Update** -- re-pull the latest notebook image and recreate the
+    container from it, picking up a newer marimo/system without touching
+    the volume (notebook code and database are untouched).
+  - **Reset** -- re-seed the space with a fresh copy of `pacuare_raw`
+    (leaves notebook code alone).
+  - **Delete** -- remove the container and volume entirely.
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+## Two databases, on purpose
 
-## Code of Conduct
+- `DATABASE_URL` -- this app's own database: `authorized_users`, cached
+  Google profiles (`users`), and space provisioning records (`spaces`).
+- `DATA_DATABASE_URL` -- a separate database holding the canonical
+  `pacuare_raw` table. This app only reads from it, to seed new spaces.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Locally both are SQLite files; in production point them at Postgres
+(`database-postgres` feature) -- the configuration shape is identical.
 
-## Security Vulnerabilities
+## Two images, on purpose
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+- The root `Dockerfile` builds this app itself.
+- `notebook/Dockerfile` builds the image every space's container runs: a
+  fixed marimo + pandas install plus an entrypoint that seeds a space's
+  volume on first boot (and re-seeds it when told to). This is the image
+  "Update" re-pulls. Unchanged from the original app -- plain Python/Docker.
 
-## License
+## Shape
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Built on [Laravel for Rust](https://laravel.com/rust/docs) with Inertia +
+React + TypeScript pages (`resources/js/pages/`), styled by a direct port
+of the original `public/css/app.css`. The Paper design ("Pacuare3") defines
+the dark-teal app shell: `#16323C` ground, 41px sidebar, 14px-radius white
+content card.
+
+- `src/routes/web.rs` defines the route table.
+- `src/http/handlers/` owns the HTTP actions: `home.rs`, `settings.rs`,
+  `notebook.rs` (provision/reset/update/destroy), `admin.rs`, `auth.rs`
+  (logout + dev sign-in), `google.rs` (Google OAuth2), and
+  `notebook_proxy.rs` (the `/notebook/app/*` proxy).
+- `src/http/middleware/verify_authorized.rs` holds `ensure_authorized` /
+  `ensure_admin`; `HandleInertiaRequests` re-verifies the signed-in user
+  against `authorized_users` on every request and shares it as a prop.
+- `src/models/` holds the models (`authorized_user.rs`, `user.rs`,
+  `space.rs`); `database/migrations/` holds their schema. The seed
+  migration grants the first admin account (`aleks@rutins.com`).
+- `src/services/` holds the Docker Engine API client + space provisioning
+  logic (`src/services/docker/`), the read-only data-database export
+  (`data_source.rs`), and the notebook proxy helpers (`notebook_proxy.rs`).
+- `public/` holds the PWA assets (logo, icons, manifest, service worker)
+  carried over from the original app.
+
+`/notebook/app/*` (the embedded marimo iframe) is proxied to the user's
+space container with a Bearer token injected server-side, outside CSRF
+protection, so marimo's own request/response bodies (kernel API and
+WebSocket upgrades) reach it byte-for-byte untouched. Our own cookies are
+never forwarded upstream -- the space runs the user's own notebook code.
+
+One deliberate deviation from the original topology: provisioning also
+publishes the space's notebook port on loopback (`127.0.0.1`, ephemeral)
+and prefers that address, so the app can reach marimo when it is not itself
+attached to the `pacuare-spaces` network (the usual local setup). When the
+app does share the network, the bridge address is the fallback.
+
+## Setup
+
+```sh
+cp .env.example .env   # then fill in APP_KEY, GOOGLE_CLIENT_ID, etc.
+laravel migrate:fresh  # or: cargo run -- migrate:fresh
+```
+
+The app needs access to a Docker daemon to provision spaces -- either run
+it on a machine with Docker, or bind-mount the host's
+`/var/run/docker.sock`. Build the notebook image locally before
+provisioning a space for the first time:
+
+```sh
+docker build -t pacuare3-notebook:latest ./notebook
+```
+
+It also needs a data database with a `pacuare_raw` table. Locally, create
+the SQLite file `DATA_DATABASE_URL` points at and seed it, e.g.:
+
+```sh
+sqlite3 storage/app/pacuare-data.sqlite \
+  "create table pacuare_raw (id integer, turtle_id text, species text, encounter_date text, location text, length_cm real, weight_kg real, sex text, notes text);"
+```
+
+Then run the app:
+
+```sh
+laravel dev            # server + queue worker + Vite
+# or, without the CLI / Herd:
+npm run build && cargo run
+```
+
+With no Google credentials configured and `APP_ENV=local`, the signed-out
+page offers a dev sign-in as `PACUARE_DEV_EMAIL` so the app is usable
+before Google is set up. Set `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`
+(with redirect URI `${APP_URL}/auth/google/callback`) and real Google
+sign-in takes over automatically.
+
+## Commands
+
+```sh
+cargo test                    # feature + service tests
+cargo clippy --all-targets
+cargo fmt
+npm run types:check           # frontend typecheck
+npm run check                 # frontend lint/format
+npm run build                 # production frontend assets
+laravel migrate:fresh         # (re)create the app database schema
+```
+
+## Testing
+
+`cargo test` runs the suites in `tests/`, mirroring the original app's
+coverage: CSV encoding, space naming, the tar builder, the Docker Engine
+API client against a fake Unix-socket daemon, the notebook proxy's path
+and WebSocket-frame helpers, space provisioning against a fake Docker
+client, authorization revocation, admin management, and full HTTP-level
+route gating (`tests/notebook_spaces.rs`). Tests use isolated rolled-back
+databases and need no Docker daemon or Google credentials.
