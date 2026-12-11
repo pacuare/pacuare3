@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pacuare-static-v1';
+const CACHE_NAME = 'pacuare-static-v4';
 const PRECACHE_URLS = [
     '/favicon.svg',
     '/logo.png',
