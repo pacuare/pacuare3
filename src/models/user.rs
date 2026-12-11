@@ -5,7 +5,7 @@ use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 /// A cache of Google profile data for people who have signed in. Not the
-/// source of truth for authorization -- see `AuthorizedUser`.
+/// source of truth for app access -- see `AppAuthorizedUser`.
 #[model]
 #[derive(Authenticatable)]
 pub struct User {

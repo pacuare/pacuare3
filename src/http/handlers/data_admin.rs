@@ -1,8 +1,12 @@
+use laravel::auth::Authenticated;
 use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::models::{AppAuthorizedUser, AppRole, User};
+use crate::services::auth::AppAuthorizedUserView;
 use crate::services::data_admin::{
     SqlOutcome, import_sql as run_import, list_tables, run_sql as execute_sql, table_page,
 };
@@ -30,9 +34,18 @@ pub async fn index(Query(query): Query<IndexQuery>) -> laravel::Result<Page> {
         Err(error) => (Vec::new(), Vec::new(), 0, Some(error.to_string())),
     };
 
+    let app_users = AppAuthorizedUser::query()
+        .order_by(AppAuthorizedUser::created_at)
+        .get()
+        .await?
+        .iter()
+        .map(AppAuthorizedUserView::from)
+        .collect::<Vec<_>>();
+
     Ok(inertia::render(
         "DataAdmin",
         props! {
+            appUsers => app_users,
             tables,
             selectedTable => selected,
             columns,
@@ -103,4 +116,81 @@ pub async fn import_sql(Valid(form): Valid<ImportSql>) -> laravel::Result<Redire
         Ok(count) => Ok(Redirect::back().with("message", format!("Imported {count} statements."))),
         Err(error) => Ok(Redirect::back().with("sqlError", format!("Import failed: {error}"))),
     }
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct AddAppUser {
+    #[validate(required, email)]
+    #[transform(lowercase)]
+    pub email: String,
+    pub role: AppRole,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct SetAppUserRole {
+    pub role: AppRole,
+}
+
+// The app-user actions below are stacked behind `Authenticate` +
+// `ensure_data_admin`: the admin dashboard is the only place app-level
+// access is managed.
+
+pub async fn add_app_user(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<AddAppUser>,
+) -> laravel::Result<Redirect> {
+    let email = form.email.to_lowercase();
+
+    match AppAuthorizedUser::find(email.clone()).await? {
+        Some(mut existing) => {
+            update!(existing { role: form.role }).await?;
+        }
+        None => {
+            create!(AppAuthorizedUser {
+                email: &email,
+                role: form.role,
+                added_by: Some(user.email.clone()),
+            })
+            .await?;
+        }
+    }
+
+    Ok(Redirect::back().with("message", format!("Added {email} as {}.", form.role.label())))
+}
+
+pub async fn set_app_user_role(
+    Authenticated(user): Authenticated<User>,
+    Params(email): Params<String>,
+    Valid(form): Valid<SetAppUserRole>,
+) -> laravel::Result<Redirect> {
+    let target_email = email.to_lowercase();
+
+    if target_email == user.email && form.role != AppRole::Admin {
+        return Ok(Redirect::back().with("message", "You cannot remove your own admin role."));
+    }
+
+    if let Some(mut target) = AppAuthorizedUser::find(target_email.clone()).await? {
+        update!(target { role: form.role }).await?;
+    }
+
+    Ok(Redirect::back().with("message", format!("Updated {target_email} to {}.", form.role.label())))
+}
+
+pub async fn remove_app_user(
+    Authenticated(user): Authenticated<User>,
+    Params(email): Params<String>,
+) -> laravel::Result<Redirect> {
+    let target_email = email.to_lowercase();
+
+    if target_email == user.email {
+        return Ok(Redirect::back().with("message", "You cannot remove yourself from the app authorized list."));
+    }
+
+    if let Some(target) = AppAuthorizedUser::find(target_email.clone()).await? {
+        target.delete().await?;
+    }
+
+    Ok(Redirect::back().with("message", format!("Removed {target_email}.")))
 }

@@ -3,8 +3,9 @@ use laravel::prelude::Enum;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-/// The allowlist of who may sign in, and their role. This is the single
-/// source of truth for authorization -- `User` is just a cache of Google
+/// The scaffold for per-space sharing: who may be shared into spaces,
+/// and their role there. This grants no app access (see
+/// `AppAuthorizedUser` for that); `User` is just a cache of Google
 /// profile data for people who have actually signed in.
 #[model(table = "authorized_users")]
 pub struct AuthorizedUser {

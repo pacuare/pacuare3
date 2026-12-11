@@ -1,8 +1,9 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 
-import type { SharedProps, SqlResultView, TableInfoView } from '../types';
+import type { AppAuthorizedUserView, SharedProps, SqlResultView, TableInfoView } from '../types';
 
 interface Props {
+    appUsers: AppAuthorizedUserView[];
     tables: TableInfoView[];
     selectedTable: string;
     columns: string[];
@@ -63,7 +64,17 @@ function SqlResult({ result }: { result: SqlResultView }) {
     );
 }
 
-export default function DataAdmin({ tables, selectedTable, columns, rows, total, page, perPage, error }: Props) {
+export default function DataAdmin({
+    appUsers,
+    tables,
+    selectedTable,
+    columns,
+    rows,
+    total,
+    page,
+    perPage,
+    error,
+}: Props) {
     const { user, message, sqlResult, sqlError, errors } = usePage<SharedProps>().props;
     const pages = Math.max(1, Math.ceil(total / perPage));
 
@@ -151,6 +162,83 @@ export default function DataAdmin({ tables, selectedTable, columns, rows, total,
                                 )}
                             </div>
                         </div>
+                    </div>
+
+                    <div className="card card-wide-x">
+                        <h2 className="title">App authorized users</h2>
+                        <p className="lead">
+                            Who may sign in and use the app. Users get the dashboard; admins can also reach this
+                            console. Managed only here.
+                        </p>
+
+                        <Form action="/admin/app-users" method="post" className="row">
+                            <input
+                                type="email"
+                                name="email"
+                                placeholder="name@example.com"
+                                required
+                                className="input"
+                            />
+                            <select name="role" className="input" defaultValue="user">
+                                <option value="user">User</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                            <button type="submit" className="primary-button">
+                                Add
+                            </button>
+                        </Form>
+                        {errors?.email ? <p className="error">{errors.email}</p> : null}
+
+                        <table className="table">
+                            <thead>
+                                <tr>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Added by</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {appUsers.map((appUser) => {
+                                    const otherRole = appUser.role === 'admin' ? 'user' : 'admin';
+                                    const isSelf = user?.email === appUser.email;
+
+                                    return (
+                                        <tr key={appUser.email}>
+                                            <td>
+                                                {appUser.email}
+                                                {isSelf ? ' (you)' : ''}
+                                            </td>
+                                            <td>{appUser.role}</td>
+                                            <td>{appUser.addedBy ?? '—'}</td>
+                                            <td>
+                                                <div className="row">
+                                                    <Form
+                                                        action={`/admin/app-users/${encodeURIComponent(appUser.email)}/role`}
+                                                        method="post"
+                                                    >
+                                                        <input type="hidden" name="role" value={otherRole} />
+                                                        <button type="submit" className="secondary-button">
+                                                            Make {otherRole}
+                                                        </button>
+                                                    </Form>
+                                                    {!isSelf ? (
+                                                        <Form
+                                                            action={`/admin/app-users/${encodeURIComponent(appUser.email)}/remove`}
+                                                            method="post"
+                                                        >
+                                                            <button type="submit" className="danger-button">
+                                                                Remove
+                                                            </button>
+                                                        </Form>
+                                                    ) : null}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
                     </div>
 
                     <div className="card card-wide-x">

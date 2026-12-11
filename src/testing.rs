@@ -24,7 +24,6 @@ pub fn configure() -> ApplicationBuilder {
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
-            ("PACUARE_DATA_ADMINS", "data-admin@example.com"),
             ("PACUARE_ADMIN_HOST", "admin.pacuare.dev"),
         ])
         .refresh_database()

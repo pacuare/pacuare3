@@ -1,4 +1,4 @@
-use app::models::{AuthorizedUser, Role, User};
+use app::models::{AppAuthorizedUser, AppRole, User};
 use app::services::data_source::export_pacuare_raw;
 use laravel::db;
 use laravel::model::create;
@@ -6,7 +6,7 @@ use laravel::testing::prelude::*;
 
 const ADMIN_HOST: &str = "admin.pacuare.dev";
 
-async fn signed_in(email: &str, role: Role) -> laravel::Result<User> {
+async fn signed_in(email: &str, role: AppRole) -> laravel::Result<User> {
     let user = create!(User {
         name: "Console User",
         email,
@@ -17,7 +17,7 @@ async fn signed_in(email: &str, role: Role) -> laravel::Result<User> {
     })
     .await?;
 
-    create!(AuthorizedUser {
+    create!(AppAuthorizedUser {
         email,
         role,
         added_by: Some("test".to_owned()),
@@ -27,9 +27,10 @@ async fn signed_in(email: &str, role: Role) -> laravel::Result<User> {
     Ok(user)
 }
 
-/// The env-listed data admin (see `PACUARE_DATA_ADMINS` in testing config).
+/// A signed-in app admin: the `admin` role in `app_authorized_users` is
+/// what grants access to the admin dashboard on the admin subdomain.
 async fn data_admin() -> laravel::Result<User> {
-    signed_in("data-admin@example.com", Role::Admin).await
+    signed_in("data-admin@example.com", AppRole::Admin).await
 }
 
 async fn insert_turtle(turtle_id: &str) -> laravel::Result<()> {
@@ -59,14 +60,118 @@ async fn guests_are_redirected_from_the_console(app: Application) {
 }
 
 #[laravel::test]
-async fn authorized_admins_outside_the_env_list_get_a_404(app: Application) -> laravel::Result<()> {
-    let user = signed_in("boss@example.com", Role::Admin).await?;
+async fn any_app_admin_can_access_the_console_on_the_admin_host(app: Application) -> laravel::Result<()> {
+    let user = signed_in("boss@example.com", AppRole::Admin).await?;
+
+    app.get("/admin")
+        .acting_as(&user)
+        .header("host", ADMIN_HOST)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("DataAdmin");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn regular_users_get_a_404_on_the_console(app: Application) -> laravel::Result<()> {
+    let user = signed_in("person@example.com", AppRole::User).await?;
 
     app.get("/admin")
         .acting_as(&user)
         .header("host", ADMIN_HOST)
         .await
         .assert_not_found();
+
+    app.post("/admin/sql")
+        .acting_as(&user)
+        .header("host", ADMIN_HOST)
+        .form([("sql", "SELECT 1")])
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn admins_manage_app_authorized_users_from_the_console(app: Application) -> laravel::Result<()> {
+    let admin = data_admin().await?;
+
+    app.post("/admin/app-users")
+        .acting_as(&admin)
+        .header("host", ADMIN_HOST)
+        .form([("email", "New.Person@Example.com"), ("role", "user")])
+        .await
+        .assert_redirect();
+
+    // Emails are stored lowercased, stamped with who added them.
+    let added = AppAuthorizedUser::find("new.person@example.com".to_owned())
+        .await?
+        .expect("user was added");
+    assert_eq!(added.role, AppRole::User);
+    assert_eq!(added.added_by.as_deref(), Some("data-admin@example.com"));
+
+    app.post("/admin/app-users/new.person%40example.com/role")
+        .acting_as(&admin)
+        .header("host", ADMIN_HOST)
+        .form([("role", "admin")])
+        .await
+        .assert_redirect();
+
+    let promoted = AppAuthorizedUser::find("new.person@example.com".to_owned())
+        .await?
+        .expect("user still authorized");
+    assert_eq!(promoted.role, AppRole::Admin);
+
+    // The console never lets an admin remove or demote themselves...
+    app.post("/admin/app-users/data-admin%40example.com/remove")
+        .acting_as(&admin)
+        .header("host", ADMIN_HOST)
+        .await
+        .assert_redirect();
+
+    app.post("/admin/app-users/data-admin%40example.com/role")
+        .acting_as(&admin)
+        .header("host", ADMIN_HOST)
+        .form([("role", "user")])
+        .await
+        .assert_redirect();
+
+    let still = AppAuthorizedUser::find("data-admin@example.com".to_owned())
+        .await?
+        .expect("admin still authorized");
+    assert_eq!(still.role, AppRole::Admin);
+
+    // ...but they can remove other people.
+    app.post("/admin/app-users/new.person%40example.com/remove")
+        .acting_as(&admin)
+        .header("host", ADMIN_HOST)
+        .await
+        .assert_redirect();
+
+    assert!(
+        AppAuthorizedUser::find("new.person@example.com".to_owned())
+            .await?
+            .is_none(),
+        "user was removed"
+    );
+
+    // Regular users cannot manage the list (they cannot even see the console).
+    let regular = signed_in("person@example.com", AppRole::User).await?;
+
+    app.post("/admin/app-users")
+        .acting_as(&regular)
+        .header("host", ADMIN_HOST)
+        .form([("email", "someone@example.com"), ("role", "admin")])
+        .await
+        .assert_not_found();
+
+    assert!(
+        AppAuthorizedUser::find("someone@example.com".to_owned())
+            .await?
+            .is_none()
+    );
 
     Ok(())
 }

@@ -1,7 +1,7 @@
 use laravel::db::{self, seeder};
 use laravel::model::create;
 
-use crate::models::{AuthorizedUser, Role};
+use crate::models::{AppAuthorizedUser, AppRole, AuthorizedUser, Role};
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
@@ -13,6 +13,15 @@ pub async fn database() -> laravel::Result<()> {
         create!(AuthorizedUser {
             email,
             role: Role::Admin,
+            added_by: Some("system".to_owned()),
+        })
+        .await?;
+    }
+
+    if AppAuthorizedUser::find(email).await?.is_none() {
+        create!(AppAuthorizedUser {
+            email,
+            role: AppRole::Admin,
             added_by: Some("system".to_owned()),
         })
         .await?;

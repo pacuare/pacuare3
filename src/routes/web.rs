@@ -41,8 +41,8 @@ pub fn routes(route: &mut Router) {
             for_route(route);
         });
 
-    // The data-admin console lives on its own subdomain (wildcard DNS on
-    // Laravel Cloud). Only emails in PACUARE_DATA_ADMINS can reach it.
+    // The admin dashboard lives on its own subdomain (wildcard DNS on
+    // Laravel Cloud). Only signed-in app admins can reach it.
     let admin_host = std::env::var("PACUARE_ADMIN_HOST")
         .ok()
         .filter(|host| !host.trim().is_empty())
@@ -52,6 +52,9 @@ pub fn routes(route: &mut Router) {
             route.get("/admin", data_admin::index);
             route.post("/admin/sql", data_admin::run_sql);
             route.post("/admin/import", data_admin::import_sql);
+            route.post("/admin/app-users", data_admin::add_app_user);
+            route.post("/admin/app-users/{email}/role", data_admin::set_app_user_role);
+            route.post("/admin/app-users/{email}/remove", data_admin::remove_app_user);
         });
     });
 

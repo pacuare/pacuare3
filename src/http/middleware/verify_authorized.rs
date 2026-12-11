@@ -2,8 +2,9 @@ use laravel::auth::Auth;
 use laravel::axum::response::Redirect;
 use laravel::http::{Next, Request, Response, middleware};
 
+use crate::models::AuthorizedUser;
 use crate::models::User;
-use crate::services::auth::{is_data_admin, resolve_app_user};
+use crate::services::auth::resolve_app_user;
 
 /// Named middleware for routes that need a signed-in, still-authorized
 /// user. Stack after `Authenticate`: a guest never reaches this, and a
@@ -18,14 +19,16 @@ pub async fn ensure_authorized(auth: Auth<User>, request: Request, next: Next) -
     }
 }
 
-/// Named middleware for admin routes. Stack after `ensure_authorized`:
-/// anything but an admin is forbidden.
+/// Named middleware for the space-sharing scaffold's management routes.
+/// Stack after `ensure_authorized`: anything but an admin *of the
+/// scaffold* (`authorized_users`) is forbidden. This says nothing about
+/// app-wide access -- that is `ensure_authorized` / `ensure_data_admin`.
 #[middleware]
 pub async fn ensure_admin(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
     let is_admin = match auth.user().await? {
-        Some(user) => resolve_app_user(&user)
+        Some(user) => AuthorizedUser::find(user.email.clone())
             .await?
-            .is_some_and(|app_user| app_user.role.is_admin()),
+            .is_some_and(|authorized| authorized.role.is_admin()),
         None => false,
     };
 
@@ -34,18 +37,20 @@ pub async fn ensure_admin(auth: Auth<User>, request: Request, next: Next) -> lar
     Ok(next.run(request).await)
 }
 
-/// Named middleware for the data-admin interface on the admin subdomain.
-/// Stack after `Authenticate`: only signed-in users whose email is listed
-/// in `PACUARE_DATA_ADMINS` get through; everyone else sees a 404 (the
-/// console's existence is not advertised).
+/// Named middleware for the admin dashboard on the admin subdomain.
+/// Stack after `Authenticate`: only signed-in app admins (the `admin`
+/// role in `app_authorized_users`) get through; regular app users -- and
+/// everyone else -- see a 404 (the console's existence is not advertised).
 #[middleware]
 pub async fn ensure_data_admin(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
-    let allowed = match auth.user().await? {
-        Some(user) => is_data_admin(&user.email),
+    let is_admin = match auth.user().await? {
+        Some(user) => resolve_app_user(&user)
+            .await?
+            .is_some_and(|app_user| app_user.role.is_admin()),
         None => false,
     };
 
-    laravel::abort_unless(allowed, 404)?;
+    laravel::abort_unless(is_admin, 404)?;
 
     Ok(next.run(request).await)
 }

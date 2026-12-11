@@ -45,11 +45,8 @@ pub struct Pacuare {
     #[env("PACUARE_DEV_AUTH")]
     pub dev_auth: Option<String>,
 
-    /// Comma-separated emails allowed into the data-admin interface on the
-    /// admin subdomain. Empty means nobody.
-    #[env("PACUARE_DATA_ADMINS")]
-    pub data_admins: Option<String>,
-    /// Host the data-admin interface is routed on.
+    /// Host the admin dashboard is routed on. Only signed-in app admins
+    /// (the `admin` role in `app_authorized_users`) can reach it.
     #[env("PACUARE_ADMIN_HOST")]
     pub admin_host: Option<String>,
 }

@@ -1,7 +1,7 @@
-//! The data-admin console's database operations: table listing/browsing,
+//! The admin dashboard's database operations: table listing/browsing,
 //! a raw SQL command line, and SQL import. Only reachable from the admin
-//! subdomain by emails listed in `PACUARE_DATA_ADMINS` (see
-//! `ensure_data_admin`), because arbitrary SQL runs here by design.
+//! subdomain by signed-in app admins (see `ensure_data_admin`), because
+//! arbitrary SQL runs here by design.
 
 use laravel::db::{self, AssertSqlSafe, Driver};
 use serde::Serialize;

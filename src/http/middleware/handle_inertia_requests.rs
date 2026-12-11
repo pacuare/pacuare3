@@ -8,7 +8,7 @@ pub struct HandleInertiaRequests;
 
 impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
-        // Re-verified against `authorized_users` on every request, so a
+        // Re-verified against `app_authorized_users` on every request, so a
         // revoked user immediately looks signed out.
         let user: Option<User> = request.user().await?;
         let app_user = match &user {

@@ -18,14 +18,19 @@ styled by the original stylesheet.
 ## What it does
 
 - **Google sign-in.** Users authenticate with Google OAuth2 (via Laravel's
-  built-in social login). Only emails on the authorized list
-  (`authorized_users` table) can sign in. For local development only, when
-  no Google credentials are configured, a dev sign-in acts as
+  built-in social login). Only emails on the app authorized list
+  (`app_authorized_users` table) can sign in. For local development only,
+  when no Google credentials are configured, a dev sign-in acts as
   `PACUARE_DEV_EMAIL` (see `.env.example`); it never enables in production.
-- **Roles.** Authorized users are `member` or `admin`. Admins manage the
-  authorized list from `/settings` -- adding people, changing roles, and
-  removing access. Access is re-verified against `authorized_users` on
-  every request, so revocation takes effect immediately.
+- **App access.** Who may use the app at all lives in
+  `app_authorized_users`: `user` gets the dashboard, `admin` also gets
+  the admin dashboard on the admin subdomain. That list is managed only
+  from the admin dashboard -- there is no other way to add app users.
+  Access is re-verified on every request, so revocation takes effect
+  immediately.
+- **Space sharing (scaffold).** The `authorized_users` list managed from
+  `/settings` (`member`/`admin`) is reserved for future per-space
+  sharing. It grants no app access by itself.
 - **Notebook spaces.** Signed-in users can provision a space from `/`.
   Provisioning creates a container + volume, copies the `pacuare_raw` table
   from the app database into the space's own local SQLite database,
@@ -39,18 +44,20 @@ styled by the original stylesheet.
 
 ## One database, two audiences
 
-- `DATABASE_URL` -- the app database: `authorized_users`, cached Google
-  profiles (`users`), space provisioning records (`spaces`), and the
-  canonical `pacuare_raw` reserve data. Provisioning copies `pacuare_raw`
-  from here into each new space.
+- `DATABASE_URL` -- the app database: `app_authorized_users`, the
+  space-sharing scaffold (`authorized_users`), cached Google profiles
+  (`users`), space provisioning records (`spaces`), and the canonical
+  `pacuare_raw` reserve data. Provisioning copies `pacuare_raw` from here
+  into each new space.
 
-`pacuare_raw` is managed through the **data-admin console** on the admin
+`pacuare_raw` is managed through the **admin dashboard** on the admin
 subdomain (`PACUARE_ADMIN_HOST`, default `admin.pacuare.dev` -- routed by
-host, wildcard DNS on Laravel Cloud). Only signed-in users whose email is
-listed in `PACUARE_DATA_ADMINS` (comma-separated env var) can reach it;
-everyone else gets a 404. The console provides a table browser (every
-table, paginated rows), a raw SQL command line, and SQL import (paste or
-`.sql` upload, run in one transaction). Locally both databases are the
+host, wildcard DNS on Laravel Cloud). Only signed-in app admins (the
+`admin` role in `app_authorized_users`) can reach it; everyone else gets
+a 404. The console provides app-user management (add app users, change
+roles, remove access -- the only way app access is granted), a table
+browser (every table, paginated rows), a raw SQL command line, and SQL
+import (paste or `.sql` upload, run in one transaction). Locally both databases are the
 same SQLite file; in production point `DATABASE_URL` at Postgres
 (`database-postgres` feature, already enabled).
 

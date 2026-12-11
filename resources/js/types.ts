@@ -3,7 +3,7 @@ export interface AppUser {
     email: string;
     name: string;
     pictureUrl: string | null;
-    role: 'admin' | 'member';
+    role: 'admin' | 'user';
 }
 
 export type SpaceStatus = 'provisioning' | 'ready' | 'error' | 'deleted';
@@ -16,6 +16,12 @@ export interface SpaceView {
 export interface AuthorizedUserView {
     email: string;
     role: 'admin' | 'member';
+    addedBy: string | null;
+}
+
+export interface AppAuthorizedUserView {
+    email: string;
+    role: 'admin' | 'user';
     addedBy: string | null;
 }
 

@@ -3,7 +3,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 
 use crate::http::handlers::home;
-use crate::models::{AuthorizedUser, Role, User};
+use crate::models::{AppAuthorizedUser, AppRole, User};
 use crate::services::auth::{dev_auth_enabled, dev_email};
 
 pub async fn logout(auth: Auth<User>) -> laravel::Result<Redirect> {
@@ -19,10 +19,10 @@ pub async fn dev_login(auth: Auth<User>) -> laravel::Result<Redirect> {
 
     let email = dev_email().to_lowercase();
 
-    if AuthorizedUser::find(email.clone()).await?.is_none() {
-        create!(AuthorizedUser {
+    if AppAuthorizedUser::find(email.clone()).await?.is_none() {
+        create!(AppAuthorizedUser {
             email: &email,
-            role: Role::Admin,
+            role: AppRole::Admin,
             added_by: Some("system".to_owned()),
         })
         .await?;

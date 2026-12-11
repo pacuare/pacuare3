@@ -1,10 +1,10 @@
 use serde::Serialize;
 
 use crate::config::pacuare::Pacuare;
-use crate::models::{AuthorizedUser, Role, Space, User};
+use crate::models::{AppAuthorizedUser, AppRole, AuthorizedUser, Role, Space, User};
 
 /// The signed-in user, as the views see it: the cached Google profile plus
-/// the role from `authorized_users`. Serialized into Inertia props with
+/// the role from `app_authorized_users`. Serialized into Inertia props with
 /// camelCase field names. The role is resolved fresh on every request, so
 /// revoking access or demoting an admin takes effect immediately.
 #[derive(Debug, Clone, Serialize)]
@@ -14,7 +14,7 @@ pub struct AppUser {
     pub email: String,
     pub name: String,
     pub picture_url: Option<String>,
-    pub role: Role,
+    pub role: AppRole,
 }
 
 /// The part of a space the views may see. Deliberately excludes the
@@ -35,7 +35,7 @@ impl From<&Space> for SpaceView {
     }
 }
 
-/// One row of the admin authorized-users table.
+/// One row of the space-sharing scaffold list shown in Settings.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthorizedUserView {
@@ -54,13 +54,33 @@ impl From<&AuthorizedUser> for AuthorizedUserView {
     }
 }
 
+/// One row of the app-level authorized list, as managed from the admin
+/// dashboard on the admin subdomain.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAuthorizedUserView {
+    pub email: String,
+    pub role: AppRole,
+    pub added_by: Option<String>,
+}
+
+impl From<&AppAuthorizedUser> for AppAuthorizedUserView {
+    fn from(user: &AppAuthorizedUser) -> Self {
+        Self {
+            email: user.email.clone(),
+            role: user.role,
+            added_by: user.added_by.clone(),
+        }
+    }
+}
+
 /// Resolves a signed-in guard user into the current `AppUser`, or `None` if
-/// their email is no longer on the authorized list. Re-checks
-/// `authorized_users` on every call, so removing a user from the allowlist,
+/// their email is no longer on the app authorized list. Re-checks
+/// `app_authorized_users` on every call, so removing a user from the allowlist,
 /// or demoting an admin, takes effect on their very next request, without
 /// needing to touch `users`.
 pub async fn resolve_app_user(user: &User) -> laravel::Result<Option<AppUser>> {
-    let Some(authorized) = AuthorizedUser::find(user.email.clone()).await? else {
+    let Some(authorized) = AppAuthorizedUser::find(user.email.clone()).await? else {
         return Ok(None);
     };
 
@@ -111,30 +131,6 @@ pub fn dev_auth_enabled() -> bool {
     }
 
     pacuare.dev_auth.as_deref() == Some("true") || matches!(env, "local" | "testing")
-}
-
-/// Emails allowed into the data-admin interface, from the
-/// comma-separated `PACUARE_DATA_ADMINS` env var.
-pub fn data_admin_emails() -> Vec<String> {
-    let config = laravel::config();
-    config
-        .section::<Pacuare>()
-        .data_admins
-        .clone()
-        .unwrap_or_default()
-        .split(',')
-        .map(|email| email.trim().to_lowercase())
-        .filter(|email| !email.is_empty())
-        .collect()
-}
-
-/// Whether this email may use the data-admin interface on the admin
-/// subdomain. Checked on top of normal sign-in: being an authorized admin
-/// is not enough, the email must also be listed in `PACUARE_DATA_ADMINS`.
-pub fn is_data_admin(email: &str) -> bool {
-    data_admin_emails()
-        .iter()
-        .any(|allowed| allowed == &email.to_lowercase())
 }
 
 /// The email the dev sign-in acts as.

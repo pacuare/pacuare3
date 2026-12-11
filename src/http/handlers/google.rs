@@ -4,7 +4,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 
 use crate::http::handlers::home;
-use crate::models::{AuthorizedUser, User};
+use crate::models::{AppAuthorizedUser, User};
 
 pub async fn redirect(Params(provider): Params<Provider>) -> laravel::Result<Redirect> {
     social::redirect(provider)
@@ -24,7 +24,7 @@ pub async fn callback(Params(provider): Params<Provider>, auth: Auth<User>) -> l
     };
     let email = email.to_lowercase();
 
-    if AuthorizedUser::find(email.clone()).await?.is_none() {
+    if AppAuthorizedUser::find(email.clone()).await?.is_none() {
         return Ok(Redirect::to("/?error=not_authorized"));
     }
 

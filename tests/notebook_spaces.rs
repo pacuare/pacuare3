@@ -1,4 +1,4 @@
-use app::models::{AuthorizedUser, Role, User};
+use app::models::{AppAuthorizedUser, AppRole, AuthorizedUser, Role, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -16,6 +16,15 @@ async fn member(email: &str) -> laravel::Result<User> {
     create!(AuthorizedUser {
         email,
         role: Role::Member,
+        added_by: Some("test".to_owned()),
+    })
+    .await?;
+
+    // App-level access is separate from the scaffold: test personas also
+    // need an app row (as regular users) to reach the dashboard at all.
+    create!(AppAuthorizedUser {
+        email,
+        role: AppRole::User,
         added_by: Some("test".to_owned()),
     })
     .await?;
@@ -66,15 +75,16 @@ async fn members_see_settings_without_the_admin_section(app: Application) -> lar
         .component("Settings")
         .equals("authorizedUsers", json!(null))
         .equals("user.email", "member@example.com")
-        .equals("user.role", "member");
+        .equals("user.role", "user");
 
     Ok(())
 }
 
 #[laravel::test]
 async fn revoked_users_look_signed_out_everywhere(app: Application) -> laravel::Result<()> {
-    // A signed-in guard user with no authorized_users row must be treated
-    // as signed out: home shows the sign-in page, protected routes bounce.
+    // A signed-in guard user with no app_authorized_users row must be
+    // treated as signed out: home shows the sign-in page, protected
+    // routes bounce.
     let user = create!(User {
         name: "Revoked Person",
         email: "revoked@example.com",
@@ -82,6 +92,41 @@ async fn revoked_users_look_signed_out_everywhere(app: Application) -> laravel::
         password: None::<laravel::hash::PasswordHash>,
         provider: Some(laravel::auth::social::Provider::GOOGLE),
         provider_id: "google-revoked".to_owned(),
+    })
+    .await?;
+
+    app.get("/")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Home")
+        .equals("user", json!(null));
+
+    app.get("/settings").acting_as(&user).await.assert_redirect_to("/");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn space_scaffold_membership_alone_grants_no_app_access(app: Application) -> laravel::Result<()> {
+    // Even a scaffold admin with no app-level row looks signed out
+    // everywhere on the app: the scaffold is for future space sharing,
+    // not app access.
+    let user = create!(User {
+        name: "Scaffold Only",
+        email: "scaffold-only@example.com",
+        email_verified_at: laravel::now(),
+        password: None::<laravel::hash::PasswordHash>,
+        provider: Some(laravel::auth::social::Provider::GOOGLE),
+        provider_id: "google-scaffold-only".to_owned(),
+    })
+    .await?;
+
+    create!(AuthorizedUser {
+        email: "scaffold-only@example.com",
+        role: Role::Admin,
+        added_by: Some("test".to_owned()),
     })
     .await?;
 
@@ -115,6 +160,11 @@ async fn dev_sign_in_acts_as_the_seeded_admin(app: Application) -> laravel::Resu
         .await?
         .expect("dev admin authorized");
     assert_eq!(authorized.role, Role::Admin);
+
+    let app_authorized = AppAuthorizedUser::find("aleks@rutins.com".to_owned())
+        .await?
+        .expect("dev app admin authorized");
+    assert_eq!(app_authorized.role, AppRole::Admin);
 
     Ok(())
 }

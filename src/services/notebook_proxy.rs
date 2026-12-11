@@ -13,7 +13,7 @@
 //! first place.
 //!
 //! The target is re-derived from the signed-in user's own ready space on
-//! every request (re-checking `authorized_users` via the caller), and our
+//! every request (re-checking `app_authorized_users` via the caller), and our
 //! own cookies are never forwarded upstream: the space runs the user's own
 //! arbitrary notebook code, and our httpOnly cookie is still readable by
 //! the server process it is sent to.
